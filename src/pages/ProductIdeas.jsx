@@ -1,248 +1,193 @@
 import React, { useState } from 'react'
-import { useApp } from '../contexts/AppContext'
-import { Lightbulb, Plus, ThumbsUp, TrendingUp, Users, MessageSquare } from 'lucide-react'
-import { format } from 'date-fns'
+import { useApp } from '../context/AppContext'
+import { Lightbulb, Plus, ThumbsUp, Users, Calendar } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
 
 export default function ProductIdeas() {
   const { state, dispatch } = useApp()
   const { productIdeas } = state
-  const [showSubmitForm, setShowSubmitForm] = useState(false)
+  const [showForm, setShowForm] = useState(false)
   const [newIdea, setNewIdea] = useState('')
+  const [sortBy, setSortBy] = useState('votes')
+
+  const sortedIdeas = [...productIdeas].sort((a, b) => {
+    if (sortBy === 'votes') return b.votes - a.votes
+    if (sortBy === 'newest') return new Date(b.createdAt) - new Date(a.createdAt)
+    if (sortBy === 'oldest') return new Date(a.createdAt) - new Date(b.createdAt)
+    return 0
+  })
 
   const handleSubmitIdea = (e) => {
     e.preventDefault()
     if (!newIdea.trim()) return
 
     const idea = {
-      id: `idea-${Date.now()}`,
-      merchantId: 'merchant-1',
-      submittedByCustomerId: 'customer-current',
-      ideaText: newIdea,
+      ideaId: `idea_${Date.now()}`,
+      merchantId: state.merchant.merchantId,
+      submittedByCustomerId: 'customer_demo',
+      ideaText: newIdea.trim(),
       votes: 0,
       createdAt: new Date()
     }
 
     dispatch({ type: 'ADD_PRODUCT_IDEA', payload: idea })
     setNewIdea('')
-    setShowSubmitForm(false)
+    setShowForm(false)
   }
 
   const handleVote = (ideaId) => {
-    dispatch({ type: 'VOTE_PRODUCT_IDEA', payload: { id: ideaId } })
+    dispatch({ type: 'VOTE_IDEA', payload: ideaId })
   }
 
-  const sortedIdeas = [...productIdeas].sort((a, b) => b.votes - a.votes)
-
   return (
-    <div className="max-w-6xl mx-auto px-5 py-8">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-        <div>
-          <h1 className="text-4xl font-bold text-text-primary mb-2">Product Ideas</h1>
-          <p className="text-text-secondary">Community-driven product development</p>
-        </div>
-        <button 
-          onClick={() => setShowSubmitForm(true)}
-          className="btn-primary flex items-center space-x-2 mt-4 sm:mt-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Submit Idea</span>
-        </button>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="card">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-text-secondary text-sm mb-1">Total Ideas</p>
-              <p className="text-2xl font-bold text-text-primary">{productIdeas.length}</p>
-            </div>
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-              <Lightbulb className="w-6 h-6 text-primary" />
-            </div>
+      <div className="card">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-text-primary mb-2">Product Ideas</h1>
+            <p className="text-text-secondary">
+              Community-driven product development and feedback
+            </p>
           </div>
-        </div>
-        <div className="card">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-text-secondary text-sm mb-1">Total Votes</p>
-              <p className="text-2xl font-bold text-text-primary">
-                {productIdeas.reduce((sum, idea) => sum + idea.votes, 0)}
-              </p>
-            </div>
-            <div className="w-12 h-12 bg-accent/10 rounded-lg flex items-center justify-center">
-              <ThumbsUp className="w-6 h-6 text-accent" />
-            </div>
-          </div>
-        </div>
-        <div className="card">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-text-secondary text-sm mb-1">Top Idea</p>
-              <p className="text-2xl font-bold text-text-primary">
-                {sortedIdeas.length > 0 ? sortedIdeas[0].votes : 0} votes
-              </p>
-            </div>
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-              <TrendingUp className="w-6 h-6 text-primary" />
-            </div>
+          <div className="mt-4 sm:mt-0">
+            <button
+              onClick={() => setShowForm(true)}
+              className="btn-primary flex items-center space-x-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Idea</span>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Submit Form Modal */}
-      {showSubmitForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-surface rounded-lg max-w-md w-full p-6">
-            <h3 className="text-xl font-semibold text-text-primary mb-4">Submit Product Idea</h3>
-            <form onSubmit={handleSubmitIdea}>
+      {/* Add Idea Form */}
+      {showForm && (
+        <div className="card">
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Submit a Product Idea</h2>
+          <form onSubmit={handleSubmitIdea} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Your Idea
+              </label>
               <textarea
                 value={newIdea}
                 onChange={(e) => setNewIdea(e.target.value)}
+                className="input-field"
+                rows="3"
                 placeholder="Describe your product idea..."
-                rows={4}
-                className="input-default resize-none mb-4"
                 required
               />
-              <div className="flex justify-end space-x-3">
-                <button 
-                  type="button" 
-                  onClick={() => setShowSubmitForm(false)}
-                  className="btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary">
-                  Submit Idea
-                </button>
-              </div>
-            </form>
-          </div>
+            </div>
+            <div className="flex items-center space-x-3">
+              <button type="submit" className="btn-primary">
+                Submit Idea
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="btn-outline"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* Ideas List */}
+      {/* Filters */}
       <div className="card">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-semibold text-text-primary">Community Ideas</h2>
-          <select className="input-default text-sm py-2 w-auto">
-            <option>Most Voted</option>
-            <option>Newest</option>
-            <option>Oldest</option>
-          </select>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center space-x-4">
+            <span className="text-sm font-medium text-text-primary">Sort by:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="input-field w-auto"
+            >
+              <option value="votes">Most Votes</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+            </select>
+          </div>
+          
+          <div className="mt-4 sm:mt-0 text-sm text-text-secondary">
+            {productIdeas.length} ideas submitted
+          </div>
         </div>
+      </div>
 
-        <div className="space-y-6">
-          {sortedIdeas.map((idea, index) => (
-            <div key={idea.id} className="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
-              <div className="flex items-start space-x-4">
-                <div className="flex flex-col items-center space-y-2">
-                  <button 
-                    onClick={() => handleVote(idea.id)}
-                    className="p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-colors group"
-                  >
-                    <ThumbsUp className="w-5 h-5 text-gray-400 group-hover:text-primary" />
-                  </button>
-                  <span className="font-semibold text-text-primary">{idea.votes}</span>
+      {/* Ideas List */}
+      <div className="space-y-4">
+        {sortedIdeas.map((idea, index) => (
+          <div key={idea.ideaId} className="card hover:shadow-lg transition-shadow">
+            <div className="flex items-start space-x-4">
+              {/* Vote Button */}
+              <div className="flex flex-col items-center space-y-1">
+                <button
+                  onClick={() => handleVote(idea.ideaId)}
+                  className="p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-colors"
+                >
+                  <ThumbsUp className="w-5 h-5 text-text-secondary" />
+                </button>
+                <span className="text-sm font-semibold text-text-primary">{idea.votes}</span>
+              </div>
+
+              {/* Content */}
+              <div className="flex-1">
+                <div className="flex items-start justify-between mb-2">
+                  <p className="text-text-primary font-medium leading-relaxed">
+                    {idea.ideaText}
+                  </p>
+                  
+                  {index < 3 && (
+                    <span className={`ml-4 px-2 py-1 text-xs font-medium rounded-full ${
+                      index === 0 ? 'bg-yellow-100 text-yellow-800' :
+                      index === 1 ? 'bg-gray-100 text-gray-600' :
+                      'bg-orange-100 text-orange-600'
+                    }`}>
+                      #{index + 1}
+                    </span>
+                  )}
                 </div>
                 
-                <div className="flex-1">
-                  <div className="flex items-center space-x-3 mb-2">
-                    <span className="text-sm font-semibold text-primary">#{index + 1}</span>
-                    <span className="text-sm text-text-secondary">
-                      Submitted {format(idea.createdAt, 'MMM d, yyyy')}
-                    </span>
+                <div className="flex items-center space-x-4 text-sm text-text-secondary">
+                  <div className="flex items-center space-x-1">
+                    <Users className="w-4 h-4" />
+                    <span>{idea.votes} votes</span>
                   </div>
-                  <p className="text-text-primary leading-relaxed mb-4">{idea.ideaText}</p>
                   
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4 text-sm text-text-secondary">
-                      <div className="flex items-center space-x-1">
-                        <Users className="w-4 h-4" />
-                        <span>{idea.votes} votes</span>
-                      </div>
-                      <div className="flex items-center space-x-1">
-                        <MessageSquare className="w-4 h-4" />
-                        <span>0 comments</span>
-                      </div>
-                    </div>
-                    
-                    {index === 0 && idea.votes > 0 && (
-                      <button className="btn-outline text-sm px-4 py-2">
-                        Create Campaign
-                      </button>
-                    )}
+                  <div className="flex items-center space-x-1">
+                    <Calendar className="w-4 h-4" />
+                    <span>{formatDistanceToNow(idea.createdAt, { addSuffix: true })}</span>
                   </div>
+                  
+                  <span>by Customer #{idea.submittedByCustomerId.split('_')[1]}</span>
                 </div>
               </div>
             </div>
-          ))}
-        </div>
-
-        {productIdeas.length === 0 && (
-          <div className="text-center py-12">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Lightbulb className="w-8 h-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-semibold text-text-primary mb-2">No ideas yet</h3>
-            <p className="text-text-secondary mb-4">Be the first to submit a product idea to the community.</p>
-            <button 
-              onClick={() => setShowSubmitForm(true)}
-              className="btn-primary"
-            >
-              Submit First Idea
-            </button>
           </div>
-        )}
+        ))}
       </div>
 
-      {/* Guidelines */}
-      <div className="grid md:grid-cols-2 gap-6 mt-8">
-        <div className="card">
-          <h3 className="text-lg font-semibold text-text-primary mb-4">Submission Guidelines</h3>
-          <ul className="space-y-2 text-text-secondary">
-            <li className="flex items-start space-x-2">
-              <span className="text-accent mt-1">•</span>
-              <span>Be specific and descriptive about your product idea</span>
-            </li>
-            <li className="flex items-start space-x-2">
-              <span className="text-accent mt-1">•</span>
-              <span>Explain the problem your product would solve</span>
-            </li>
-            <li className="flex items-start space-x-2">
-              <span className="text-accent mt-1">•</span>
-              <span>Keep ideas realistic and feasible to manufacture</span>
-            </li>
-            <li className="flex items-start space-x-2">
-              <span className="text-accent mt-1">•</span>
-              <span>One idea per submission for better voting clarity</span>
-            </li>
-          </ul>
+      {productIdeas.length === 0 && (
+        <div className="card text-center py-12">
+          <Lightbulb className="w-12 h-12 text-text-secondary mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-text-primary mb-2">
+            No product ideas yet
+          </h3>
+          <p className="text-text-secondary mb-6">
+            Be the first to submit a product idea for the community to vote on
+          </p>
+          <button
+            onClick={() => setShowForm(true)}
+            className="btn-primary"
+          >
+            Submit First Idea
+          </button>
         </div>
-
-        <div className="card">
-          <h3 className="text-lg font-semibold text-text-primary mb-4">How It Works</h3>
-          <div className="space-y-3">
-            <div className="flex items-start space-x-3">
-              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-semibold">1</div>
-              <span className="text-text-secondary">Community submits product ideas</span>
-            </div>
-            <div className="flex items-start space-x-3">
-              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-semibold">2</div>
-              <span className="text-text-secondary">Members vote on their favorites</span>
-            </div>
-            <div className="flex items-start space-x-3">
-              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-semibold">3</div>
-              <span className="text-text-secondary">Top ideas get developed into campaigns</span>
-            </div>
-            <div className="flex items-start space-x-3">
-              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-semibold">4</div>
-              <span className="text-text-secondary">Contributors get early access to launches</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

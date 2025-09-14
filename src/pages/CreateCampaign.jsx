@@ -1,338 +1,317 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useApp } from '../contexts/AppContext'
-import { ArrowLeft, Calendar, DollarSign, Package, Users } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useApp } from '../context/AppContext'
+import { Save, ArrowLeft } from 'lucide-react'
 
 export default function CreateCampaign() {
   const navigate = useNavigate()
-  const { dispatch } = useApp()
-  const [step, setStep] = useState(1)
+  const { id } = useParams()
+  const { state, dispatch } = useApp()
+  const isEditing = !!id
+
+  const existingCampaign = isEditing 
+    ? state.campaigns.find(camp => camp.campaignId === id)
+    : null
+
   const [formData, setFormData] = useState({
-    type: 'drop',
-    title: '',
-    description: '',
-    startDate: '',
-    endDate: '',
-    maxUnits: '',
-    price: '',
-    fundingGoal: ''
+    type: existingCampaign?.type || 'drop',
+    title: existingCampaign?.title || '',
+    description: existingCampaign?.description || '',
+    startDate: existingCampaign?.startDate 
+      ? existingCampaign.startDate.toISOString().split('T')[0] 
+      : '',
+    endDate: existingCampaign?.endDate 
+      ? existingCampaign.endDate.toISOString().split('T')[0] 
+      : '',
+    maxUnits: existingCampaign?.maxUnits || '',
+    fundingGoal: existingCampaign?.fundingGoal || '',
+    price: existingCampaign?.pricingTiers?.[0]?.price || '',
+    earlyBirdPrice: '',
+    status: existingCampaign?.status || 'draft'
   })
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target
+    const { name, value, type } = e.target
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [name]: type === 'number' ? parseFloat(value) || '' : value
     }))
   }
 
   const handleSubmit = (e) => {
     e.preventDefault()
     
-    const newCampaign = {
-      id: `camp-${Date.now()}`,
-      merchantId: 'merchant-1',
-      shopifyProductId: `prod-${Date.now()}`,
+    const campaignData = {
+      campaignId: isEditing ? id : `camp_${Date.now()}`,
+      merchantId: state.merchant.merchantId,
+      shopifyProductId: `prod_${Date.now()}`,
       type: formData.type,
       title: formData.title,
       description: formData.description,
       startDate: new Date(formData.startDate),
       endDate: new Date(formData.endDate),
-      fundingGoal: parseInt(formData.fundingGoal) || 0,
-      maxUnits: parseInt(formData.maxUnits),
-      currentUnits: 0,
-      currentRevenue: 0,
-      pricingTiers: [{ quantity: 1, price: parseFloat(formData.price) }],
-      status: 'active',
-      createdAt: new Date()
+      fundingGoal: formData.fundingGoal,
+      maxUnits: formData.maxUnits,
+      pricingTiers: [
+        ...(formData.earlyBirdPrice ? [{ quantity: 1, price: formData.earlyBirdPrice, label: 'Early Bird' }] : []),
+        { quantity: 1, price: formData.price, label: 'Regular' }
+      ],
+      status: formData.status,
+      createdAt: existingCampaign?.createdAt || new Date(),
+      orders: existingCampaign?.orders || 0,
+      revenue: existingCampaign?.revenue || 0
     }
 
-    dispatch({ type: 'CREATE_CAMPAIGN', payload: newCampaign })
-    navigate('/dashboard')
+    if (isEditing) {
+      dispatch({ type: 'UPDATE_CAMPAIGN', payload: campaignData })
+    } else {
+      dispatch({ type: 'ADD_CAMPAIGN', payload: campaignData })
+    }
+    
+    navigate('/campaigns')
   }
 
-  const nextStep = () => setStep(step + 1)
-  const prevStep = () => setStep(step - 1)
-
   return (
-    <div className="max-w-3xl mx-auto px-5 py-8">
+    <div className="max-w-2xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center space-x-4 mb-8">
-        <button 
-          onClick={() => navigate('/dashboard')}
-          className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5 text-text-secondary" />
-        </button>
-        <div>
-          <h1 className="text-4xl font-bold text-text-primary">Create Campaign</h1>
-          <p className="text-text-secondary">Launch your next product drop or pre-order</p>
-        </div>
-      </div>
-
-      {/* Progress Steps */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="card">
         <div className="flex items-center space-x-4">
-          {[1, 2, 3].map((stepNumber) => (
-            <div key={stepNumber} className="flex items-center">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold ${
-                step >= stepNumber 
-                  ? 'bg-primary text-white' 
-                  : 'bg-gray-200 text-gray-600'
-              }`}>
-                {stepNumber}
-              </div>
-              {stepNumber < 3 && (
-                <div className={`w-12 h-0.5 mx-2 ${
-                  step > stepNumber ? 'bg-primary' : 'bg-gray-200'
-                }`}></div>
-              )}
-            </div>
-          ))}
+          <button
+            onClick={() => navigate('/campaigns')}
+            className="p-2 hover:bg-gray-100 rounded-md transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5 text-text-secondary" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-text-primary">
+              {isEditing ? 'Edit Campaign' : 'Create New Campaign'}
+            </h1>
+            <p className="text-text-secondary">
+              {isEditing ? 'Update your campaign details' : 'Set up your limited edition drop or pre-order campaign'}
+            </p>
+          </div>
         </div>
       </div>
 
+      {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Step 1: Campaign Type & Basic Info */}
-        {step === 1 && (
-          <div className="card">
-            <h2 className="text-2xl font-semibold text-text-primary mb-6">Campaign Details</h2>
-            
-            <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-semibold text-text-primary mb-3">Campaign Type</label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div 
-                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                      formData.type === 'drop' 
-                        ? 'border-primary bg-primary/5' 
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    onClick={() => setFormData(prev => ({ ...prev, type: 'drop' }))}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
-                        <Package className="w-5 h-5 text-primary" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-text-primary">Limited Drop</h3>
-                        <p className="text-sm text-text-secondary">Time or quantity limited release</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div 
-                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
-                      formData.type === 'preorder' 
-                        ? 'border-primary bg-primary/5' 
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    onClick={() => setFormData(prev => ({ ...prev, type: 'preorder' }))}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 bg-accent/10 rounded-lg flex items-center justify-center">
-                        <Calendar className="w-5 h-5 text-accent" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-text-primary">Pre-Order</h3>
-                        <p className="text-sm text-text-secondary">Collect orders before launch</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+        {/* Campaign Type */}
+        <div className="card">
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Campaign Type</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className={`border-2 rounded-lg p-4 cursor-pointer transition-colors ${
+              formData.type === 'drop' ? 'border-primary bg-primary/5' : 'border-gray-200'
+            }`}>
+              <input
+                type="radio"
+                name="type"
+                value="drop"
+                checked={formData.type === 'drop'}
+                onChange={handleInputChange}
+                className="sr-only"
+              />
+              <div className="font-medium text-text-primary mb-1">Limited Drop</div>
+              <div className="text-sm text-text-secondary">
+                Time or quantity limited exclusive release
               </div>
+            </label>
+            
+            <label className={`border-2 rounded-lg p-4 cursor-pointer transition-colors ${
+              formData.type === 'preorder' ? 'border-primary bg-primary/5' : 'border-gray-200'
+            }`}>
+              <input
+                type="radio"
+                name="type"
+                value="preorder"
+                checked={formData.type === 'preorder'}
+                onChange={handleInputChange}
+                className="sr-only"
+              />
+              <div className="font-medium text-text-primary mb-1">Pre-Order</div>
+              <div className="text-sm text-text-secondary">
+                Collect orders for upcoming products
+              </div>
+            </label>
+          </div>
+        </div>
 
+        {/* Basic Information */}
+        <div className="card">
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Basic Information</h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Campaign Title *
+              </label>
+              <input
+                type="text"
+                name="title"
+                value={formData.title}
+                onChange={handleInputChange}
+                className="input-field"
+                placeholder="e.g., Limited Edition Sneaker Drop"
+                required
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Description *
+              </label>
+              <textarea
+                name="description"
+                value={formData.description}
+                onChange={handleInputChange}
+                rows="3"
+                className="input-field"
+                placeholder="Describe your campaign..."
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Campaign Settings */}
+        <div className="card">
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Campaign Settings</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Start Date *
+              </label>
+              <input
+                type="date"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleInputChange}
+                className="input-field"
+                required
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                End Date *
+              </label>
+              <input
+                type="date"
+                name="endDate"
+                value={formData.endDate}
+                onChange={handleInputChange}
+                className="input-field"
+                required
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Max Units *
+              </label>
+              <input
+                type="number"
+                name="maxUnits"
+                value={formData.maxUnits}
+                onChange={handleInputChange}
+                className="input-field"
+                placeholder="100"
+                min="1"
+                required
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Funding Goal ($)
+              </label>
+              <input
+                type="number"
+                name="fundingGoal"
+                value={formData.fundingGoal}
+                onChange={handleInputChange}
+                className="input-field"
+                placeholder="10000"
+                min="0"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Pricing */}
+        <div className="card">
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Pricing</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1">
+                Regular Price ($) *
+              </label>
+              <input
+                type="number"
+                name="price"
+                value={formData.price}
+                onChange={handleInputChange}
+                className="input-field"
+                placeholder="199"
+                min="0"
+                step="0.01"
+                required
+              />
+            </div>
+            
+            {formData.type === 'preorder' && (
               <div>
-                <label className="block text-sm font-semibold text-text-primary mb-2">Campaign Title</label>
+                <label className="block text-sm font-medium text-text-primary mb-1">
+                  Early Bird Price ($)
+                </label>
                 <input
-                  type="text"
-                  name="title"
-                  value={formData.title}
+                  type="number"
+                  name="earlyBirdPrice"
+                  value={formData.earlyBirdPrice}
                   onChange={handleInputChange}
-                  placeholder="e.g., Limited Edition Sneaker Drop"
-                  className="input-default"
-                  required
+                  className="input-field"
+                  placeholder="179"
+                  min="0"
+                  step="0.01"
                 />
               </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-text-primary mb-2">Description</label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleInputChange}
-                  placeholder="Describe your product and campaign..."
-                  rows={4}
-                  className="input-default resize-none"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end mt-6">
-              <button 
-                type="button" 
-                onClick={nextStep}
-                className="btn-primary"
-                disabled={!formData.title || !formData.description}
-              >
-                Continue
-              </button>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
-        {/* Step 2: Timing & Limits */}
-        {step === 2 && (
-          <div className="card">
-            <h2 className="text-2xl font-semibold text-text-primary mb-6">Campaign Settings</h2>
+        {/* Status */}
+        <div className="card">
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Status</h2>
+          <select
+            name="status"
+            value={formData.status}
+            onChange={handleInputChange}
+            className="input-field"
+          >
+            <option value="draft">Draft</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+
+        {/* Actions */}
+        <div className="card">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <button
+              type="submit"
+              className="btn-primary flex items-center justify-center space-x-2"
+            >
+              <Save className="w-4 h-4" />
+              <span>{isEditing ? 'Update Campaign' : 'Create Campaign'}</span>
+            </button>
             
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-semibold text-text-primary mb-2">Start Date</label>
-                  <input
-                    type="datetime-local"
-                    name="startDate"
-                    value={formData.startDate}
-                    onChange={handleInputChange}
-                    className="input-default"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-text-primary mb-2">End Date</label>
-                  <input
-                    type="datetime-local"
-                    name="endDate"
-                    value={formData.endDate}
-                    onChange={handleInputChange}
-                    className="input-default"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-text-primary mb-2">Maximum Units</label>
-                <div className="relative">
-                  <Users className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="number"
-                    name="maxUnits"
-                    value={formData.maxUnits}
-                    onChange={handleInputChange}
-                    placeholder="e.g., 100"
-                    className="input-default pl-12"
-                    required
-                    min="1"
-                  />
-                </div>
-              </div>
-
-              {formData.type === 'preorder' && (
-                <div>
-                  <label className="block text-sm font-semibold text-text-primary mb-2">Funding Goal (Optional)</label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      type="number"
-                      name="fundingGoal"
-                      value={formData.fundingGoal}
-                      onChange={handleInputChange}
-                      placeholder="e.g., 10000"
-                      className="input-default pl-12"
-                      min="0"
-                    />
-                  </div>
-                  <p className="text-sm text-text-secondary mt-1">Set a funding goal to validate demand</p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-between mt-6">
-              <button type="button" onClick={prevStep} className="btn-secondary">
-                Back
-              </button>
-              <button 
-                type="button" 
-                onClick={nextStep}
-                className="btn-primary"
-                disabled={!formData.startDate || !formData.endDate || !formData.maxUnits}
-              >
-                Continue
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/campaigns')}
+              className="btn-outline"
+            >
+              Cancel
+            </button>
           </div>
-        )}
-
-        {/* Step 3: Pricing */}
-        {step === 3 && (
-          <div className="card">
-            <h2 className="text-2xl font-semibold text-text-primary mb-6">Pricing</h2>
-            
-            <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-semibold text-text-primary mb-2">Price per Unit</label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="number"
-                    name="price"
-                    value={formData.price}
-                    onChange={handleInputChange}
-                    placeholder="e.g., 149.99"
-                    className="input-default pl-12"
-                    required
-                    min="0"
-                    step="0.01"
-                  />
-                </div>
-              </div>
-
-              {/* Campaign Preview */}
-              <div className="bg-background rounded-lg p-6 border-2 border-gray-200">
-                <h3 className="font-semibold text-text-primary mb-4">Campaign Preview</h3>
-                <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <span className="text-text-secondary">Type:</span>
-                    <span className="font-semibold text-text-primary capitalize">{formData.type}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-secondary">Title:</span>
-                    <span className="font-semibold text-text-primary">{formData.title || 'Untitled'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-secondary">Max Units:</span>
-                    <span className="font-semibold text-text-primary">{formData.maxUnits || 0}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-secondary">Price:</span>
-                    <span className="font-semibold text-text-primary">${formData.price || '0.00'}</span>
-                  </div>
-                  {formData.fundingGoal && (
-                    <div className="flex justify-between">
-                      <span className="text-text-secondary">Funding Goal:</span>
-                      <span className="font-semibold text-text-primary">${formData.fundingGoal}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-between mt-6">
-              <button type="button" onClick={prevStep} className="btn-secondary">
-                Back
-              </button>
-              <button 
-                type="submit"
-                className="btn-primary"
-                disabled={!formData.price}
-              >
-                Create Campaign
-              </button>
-            </div>
-          </div>
-        )}
+        </div>
       </form>
     </div>
   )

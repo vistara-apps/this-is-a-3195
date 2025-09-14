@@ -1,27 +1,28 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Routes, Route } from 'react-router-dom'
-import { AppProvider } from './contexts/AppContext'
+import { AppProvider } from './context/AppContext'
 import Header from './components/Header'
-import Landing from './pages/Landing'
 import Dashboard from './pages/Dashboard'
-import CampaignDetail from './pages/CampaignDetail'
+import Campaigns from './pages/Campaigns'
 import CreateCampaign from './pages/CreateCampaign'
 import Analytics from './pages/Analytics'
 import ProductIdeas from './pages/ProductIdeas'
+import CustomerView from './pages/CustomerView'
 
 function App() {
   return (
     <AppProvider>
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-bg">
         <Header />
-        <main className="pt-16">
+        <main className="max-w-6xl mx-auto px-5 py-8">
           <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/campaigns/:id" element={<CampaignDetail />} />
-            <Route path="/create-campaign" element={<CreateCampaign />} />
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/campaigns" element={<Campaigns />} />
+            <Route path="/campaigns/new" element={<CreateCampaign />} />
+            <Route path="/campaigns/:id/edit" element={<CreateCampaign />} />
             <Route path="/analytics" element={<Analytics />} />
-            <Route path="/product-ideas" element={<ProductIdeas />} />
+            <Route path="/ideas" element={<ProductIdeas />} />
+            <Route path="/store/:campaignId" element={<CustomerView />} />
           </Routes>
         </main>
       </div>
